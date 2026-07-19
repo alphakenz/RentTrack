@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "RentTrack",
+    "slug": "renttrack",
+    "description": "Track rent payments, manage tenants, and stay on top of to-do tasks for your rental properties.",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "scheme": "renttrack",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F0FDFA"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.renttrack.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "package": "com.renttrack.app",
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-notifications"
+    ],
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "ed8cf95c-3aa5-46c3-a0a6-62c8e748d734"
+      }
+    },
+    "owner": "datarayx"
+  }
+}
