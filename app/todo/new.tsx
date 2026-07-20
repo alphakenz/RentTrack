@@ -1,15 +1,15 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert, KeyboardAvoidingView, Platform,
 } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useApp } from "../../src/context";
-import { COLORS, CATEGORY_COLORS } from "../../src/constants";
+import { Category } from "../../src/types";
+import { COLORS, CATEGORY_COLORS, CATEGORY_BG_COLORS, CATEGORIES } from "../../src/constants";
 import { toISODate } from "../../src/dateUtils";
 import DateField from "../../src/components/DateField";
-
-const CATEGORIES = ["Tax", "Repairs", "Admin", "Other"];
+import { formStyles } from "../../src/styles";
 
 export default function NewTodoScreen() {
   const { addTodo } = useApp();
@@ -17,7 +17,7 @@ export default function NewTodoScreen() {
   const [title, setTitle] = useState("");
   const [hasDueDate, setHasDueDate] = useState(false);
   const [dueDate, setDueDate] = useState(new Date());
-  const [category, setCategory] = useState("");
+  const [category, setCategory] = useState<Category | "">("");
   const [saving, setSaving] = useState(false);
   const [focusedField, setFocusedField] = useState<string | null>(null);
 
@@ -50,27 +50,26 @@ export default function NewTodoScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      style={formStyles.flex}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
+        style={formStyles.container}
+        contentContainerStyle={formStyles.content}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.screenHead}>
-          <Text style={styles.screenTitle}>New Task</Text>
-          <Text style={styles.screenSub}>Add a to-do item to your list.</Text>
+        <View style={formStyles.screenHead}>
+          <Text style={formStyles.screenTitle}>New Task</Text>
+          <Text style={formStyles.screenSub}>Add a to-do item to your list.</Text>
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Task Details</Text>
-          <View style={styles.card}>
-            <View style={styles.field}>
-              <Text style={styles.fieldLabel}>Title *</Text>
+        <View style={formStyles.section}>
+          <Text style={formStyles.sectionLabel}>Task Details</Text>
+          <View style={formStyles.card}>
+            <View style={formStyles.field}>
+              <Text style={formStyles.fieldLabel}>Title *</Text>
               <TextInput
-                style={[styles.input, focusedField === "title" && styles.inputActive]}
+                style={[formStyles.input, focusedField === "title" && formStyles.inputActive]}
                 value={title}
                 onChangeText={setTitle}
                 placeholder="e.g. Fix leak in bathroom"
@@ -82,28 +81,28 @@ export default function NewTodoScreen() {
           </View>
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Schedule</Text>
-          <View style={styles.card}>
-            <View style={styles.field}>
-              <View style={styles.toggleRow}>
+        <View style={formStyles.section}>
+          <Text style={formStyles.sectionLabel}>Schedule</Text>
+          <View style={formStyles.card}>
+            <View style={formStyles.field}>
+              <View style={formStyles.toggleRow}>
                 <View style={styles.toggleLabelGroup}>
                   <Ionicons name="calendar-outline" size={18} color={COLORS.text} />
-                  <Text style={styles.fieldLabel}>Due Date</Text>
+                  <Text style={formStyles.fieldLabel}>Due Date</Text>
                 </View>
                 <TouchableOpacity
-                  style={[styles.toggle, hasDueDate && styles.toggleOn]}
+                  style={[formStyles.toggle, hasDueDate && formStyles.toggleOn]}
                   onPress={() => setHasDueDate(!hasDueDate)}
                   activeOpacity={0.7}
                 >
-                  <View style={[styles.toggleThumb, hasDueDate && styles.toggleThumbOn]} />
+                  <View style={[formStyles.toggleThumb, hasDueDate && formStyles.toggleThumbOn]} />
                 </TouchableOpacity>
               </View>
             </View>
             {hasDueDate && (
               <>
-                <View style={styles.divider} />
-                <View style={styles.field}>
+                <View style={formStyles.divider} />
+                <View style={formStyles.field}>
                   <DateField
                     value={dueDate}
                     onChange={setDueDate}
@@ -114,23 +113,21 @@ export default function NewTodoScreen() {
           </View>
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Category</Text>
-          <View style={styles.card}>
-            <View style={styles.field}>
-              <View style={styles.chipRow}>
+        <View style={formStyles.section}>
+          <Text style={formStyles.sectionLabel}>Category</Text>
+          <View style={formStyles.card}>
+            <View style={formStyles.field}>
+              <View style={formStyles.chipRow}>
                 {CATEGORIES.map((cat) => {
-                  const catColor = CATEGORY_COLORS[cat] || COLORS.textTertiary;
+                  const catColor = CATEGORY_COLORS[cat];
+                  const catBg = CATEGORY_BG_COLORS[cat];
                   const active = category === cat;
                   return (
                     <TouchableOpacity
                       key={cat}
                       style={[
                         styles.catChip,
-                        active && {
-                          backgroundColor: catColor + "1A",
-                          borderColor: catColor,
-                        },
+                        active && { backgroundColor: catBg, borderColor: catColor },
                       ]}
                       onPress={() => setCategory(category === cat ? "" : cat)}
                       activeOpacity={0.7}
@@ -148,138 +145,25 @@ export default function NewTodoScreen() {
         </View>
 
         <TouchableOpacity
-          style={[styles.saveBtn, saving && styles.savingBtn]}
+          style={[formStyles.saveBtn, saving && formStyles.savingBtn]}
           onPress={handleSave}
           disabled={saving}
           activeOpacity={0.8}
         >
           <Ionicons name="checkmark-circle" size={20} color={COLORS.white} />
-          <Text style={styles.saveBtnText}>{saving ? "Saving..." : "Save Task"}</Text>
+          <Text style={formStyles.saveBtnText}>{saving ? "Saving..." : "Save Task"}</Text>
         </TouchableOpacity>
 
-        <View style={styles.spacer} />
+        <View style={formStyles.spacer} />
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  content: {
-    paddingBottom: 40,
-  },
-  screenHead: {
-    paddingHorizontal: 20,
-    paddingTop: 24,
-    paddingBottom: 8,
-    backgroundColor: COLORS.surface,
-    borderBottomWidth: 2,
-    borderBottomColor: COLORS.borderLight,
-  },
-  screenTitle: {
-    fontSize: 28,
-    fontWeight: "800",
-    color: COLORS.text,
-    letterSpacing: -0.5,
-  },
-  screenSub: {
-    fontSize: 14,
-    fontWeight: "500",
-    color: COLORS.textSecondary,
-    marginTop: 2,
-    marginBottom: 4,
-  },
-  section: {
-    marginTop: 24,
-    paddingHorizontal: 16,
-  },
-  sectionLabel: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: COLORS.textSecondary,
-    textTransform: "uppercase",
-    letterSpacing: 1,
-    marginBottom: 8,
-    marginLeft: 4,
-  },
-  card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 14,
-    overflow: "hidden",
-    borderWidth: 2,
-    borderColor: COLORS.borderLight,
-  },
-  field: {
-    padding: 16,
-    gap: 8,
-  },
-  fieldLabel: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.text,
-  },
-  input: {
-    backgroundColor: COLORS.background,
-    borderRadius: 10,
-    padding: 14,
-    fontSize: 16,
-    fontWeight: "500",
-    color: COLORS.text,
-    borderWidth: 2,
-    borderColor: COLORS.borderLight,
-  },
-  inputActive: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.white,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: COLORS.borderLight,
-    marginHorizontal: 16,
-  },
-  toggleRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
   toggleLabelGroup: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-  },
-  toggle: {
-    width: 50,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: COLORS.border,
-    justifyContent: "center",
-    paddingHorizontal: 3,
-    borderWidth: 2,
-    borderColor: COLORS.borderLight,
-  },
-  toggleOn: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  toggleThumb: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: COLORS.white,
-  },
-  toggleThumbOn: {
-    alignSelf: "flex-end",
-  },
-  chipRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
     gap: 8,
   },
   catChip: {
@@ -302,29 +186,5 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "700",
     color: COLORS.textSecondary,
-  },
-  saveBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    backgroundColor: COLORS.primary,
-    borderRadius: 12,
-    padding: 16,
-    marginHorizontal: 20,
-    marginTop: 32,
-    borderWidth: 2,
-    borderColor: COLORS.primaryDark,
-  },
-  savingBtn: {
-    opacity: 0.6,
-  },
-  saveBtnText: {
-    color: COLORS.white,
-    fontSize: 17,
-    fontWeight: "800",
-  },
-  spacer: {
-    height: 60,
   },
 });

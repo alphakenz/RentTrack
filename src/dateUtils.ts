@@ -1,11 +1,17 @@
 import { RentCycle } from "./types";
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 export function parseDate(iso: string): Date {
+  if (typeof iso !== "string" || !ISO_DATE_RE.test(iso)) return new Date(NaN);
   const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y, m - 1, d);
+  const date = new Date(y, m - 1, d);
+  if (isNaN(date.getTime())) return new Date(NaN);
+  return date;
 }
 
 export function formatDate(date: Date): string {
+  if (isNaN(date.getTime())) return "";
   const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const months = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -35,8 +41,8 @@ export function getCycleDays(cycle: RentCycle, customDays?: number): number {
   switch (cycle) {
     case "weekly": return 7;
     case "4weekly": return 28;
-    case "monthly": return 0;
-    case "custom": return (customDays && customDays > 0) ? customDays : 7;
+    case "monthly": return 30;
+    case "custom": return (customDays && customDays > 0) ? Math.min(customDays, 365) : 7;
   }
 }
 
@@ -53,32 +59,29 @@ export function advanceByCycle(from: Date, cycle: RentCycle, customDays?: number
 export function computeNextDueDate(startDate: Date, cycle: RentCycle, customDays?: number): Date {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  if (cycle === "monthly") {
-    let next = new Date(startDate);
-    while (next < today) {
-      next = addCalendarMonth(next);
-    }
-    return next;
+  if (isNaN(startDate.getTime())) return today;
+  let next = new Date(startDate);
+  let safety = 0;
+  while (next < today && safety < 1000) {
+    next = advanceByCycle(next, cycle, customDays);
+    safety++;
   }
-  const cycleDays = getCycleDays(cycle, customDays);
-  const diffMs = today.getTime() - startDate.getTime();
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-  const cycles = Math.ceil(diffDays / cycleDays);
-  const d = new Date(startDate);
-  d.setDate(d.getDate() + cycles * cycleDays);
-  return d;
+  return next;
 }
 
 export function isOverdue(nextDueDate: string): boolean {
+  const due = parseDate(nextDueDate);
+  if (isNaN(due.getTime())) return false;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  return parseDate(nextDueDate) < today;
+  return due < today;
 }
 
 export function daysUntil(nextDueDate: string): number {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const due = parseDate(nextDueDate);
+  if (isNaN(due.getTime())) return 0;
   return Math.round((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 }
 
@@ -88,4 +91,13 @@ export function getUrgency(nextDueDate: string): "red" | "amber" | "green" {
   if (d < 0) return "red";
   if (d <= 7) return "amber";
   return "green";
+}
+
+export function hasEndDatePassed(endDate?: string): boolean {
+  if (!endDate) return false;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const end = parseDate(endDate);
+  if (isNaN(end.getTime())) return false;
+  return end < today;
 }

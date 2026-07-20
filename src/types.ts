@@ -1,5 +1,7 @@
 export type RentCycle = "weekly" | "4weekly" | "monthly" | "custom";
 
+export type Category = "Tax" | "Repairs" | "Admin" | "Other";
+
 export interface Tenant {
   id: string;
   name: string;
@@ -21,7 +23,7 @@ export interface Todo {
   id: string;
   title: string;
   dueDate?: string;
-  category?: string;
+  category?: Category;
   done: boolean;
   scheduledNotificationId?: string;
   createdAt: string;

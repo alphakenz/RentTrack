@@ -1,5 +1,6 @@
 import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator } from "react-native";
 import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useApp } from "../../src/context";
 import { Tenant } from "../../src/types";
@@ -41,9 +42,18 @@ const URGENCY_CONFIG = {
   },
 };
 
+function safeDateSort(a: string, b: string): number {
+  const aTime = parseDate(a).getTime();
+  const bTime = parseDate(b).getTime();
+  if (isNaN(aTime)) return 1;
+  if (isNaN(bTime)) return -1;
+  return aTime - bTime;
+}
+
 export default function TenantListScreen() {
   const { state, deleteTenant } = useApp();
   const [deleteTarget, setDeleteTarget] = useState<Tenant | null>(null);
+  const insets = useSafeAreaInsets();
 
   const sortedTenants = useMemo(() => {
     const overdue: Tenant[] = [];
@@ -59,8 +69,8 @@ export default function TenantListScreen() {
       }
     }
 
-    overdue.sort((a, b) => parseDate(a.nextDueDate).getTime() - parseDate(b.nextDueDate).getTime());
-    upcoming.sort((a, b) => parseDate(a.nextDueDate).getTime() - parseDate(b.nextDueDate).getTime());
+    overdue.sort((a, b) => safeDateSort(a.nextDueDate, b.nextDueDate));
+    upcoming.sort((a, b) => safeDateSort(a.nextDueDate, b.nextDueDate));
 
     return { list: [...overdue, ...upcoming], overdueCount };
   }, [state.tenants]);
@@ -80,7 +90,7 @@ export default function TenantListScreen() {
   return (
     <>
       <View style={styles.container}>
-        <View style={styles.headerBlock}>
+        <View style={[styles.headerBlock, { paddingTop: insets.top + 16 }]}>
           <View style={styles.headerRow}>
             <View>
               <Text style={styles.title}>Rent</Text>
@@ -123,7 +133,6 @@ export default function TenantListScreen() {
             data={sortedTenants.list}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.list}
-            showsVerticalScrollIndicator={false}
             renderItem={({ item }) => (
               <TenantCard tenant={item} onDelete={handleDeleteTenant} />
             )}
@@ -170,12 +179,14 @@ function TenantCard({ tenant, onDelete }: { tenant: Tenant; onDelete: (t: Tenant
             <Text style={styles.cardName} numberOfLines={1}>
               {tenant.name}
             </Text>
-            <View style={styles.cardPropRow}>
-              <Ionicons name="location-outline" size={12} color={COLORS.textTertiary} />
-              <Text style={styles.cardProperty} numberOfLines={1}>
-                {tenant.propertyLabel || "No property set"}
-              </Text>
-            </View>
+            {tenant.propertyLabel && (
+              <View style={styles.cardPropRow}>
+                <Ionicons name="location-outline" size={12} color={COLORS.textTertiary} />
+                <Text style={styles.cardProperty} numberOfLines={1}>
+                  {tenant.propertyLabel}
+                </Text>
+              </View>
+            )}
           </View>
           {tenant.rentAmount != null && (
             <View style={styles.amountBlock}>
@@ -223,7 +234,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderBottomWidth: 2,
     borderBottomColor: COLORS.borderLight,
-    paddingTop: 60,
     paddingBottom: 16,
     paddingHorizontal: 20,
   },

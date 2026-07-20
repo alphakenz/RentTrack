@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert, KeyboardAvoidingView, Platform,
+  View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert, KeyboardAvoidingView, Platform, ActivityIndicator,
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -9,6 +9,7 @@ import { RentCycle, Tenant } from "../../src/types";
 import { COLORS, DEFAULT_REMINDER_OFFSETS } from "../../src/constants";
 import { toISODate, parseDate, formatDate } from "../../src/dateUtils";
 import DateField from "../../src/components/DateField";
+import { formStyles } from "../../src/styles";
 
 const CYCLE_OPTIONS: { label: string; value: RentCycle }[] = [
   { label: "Weekly", value: "weekly" },
@@ -41,10 +42,13 @@ export default function EditTenantScreen() {
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [focusedField, setFocusedField] = useState<string | null>(null);
+  const initializedRef = useRef(false);
 
   useEffect(() => {
+    if (initializedRef.current) return;
     const t = state.tenants.find((t) => t.id === id);
     if (!t) return;
+    initializedRef.current = true;
     setTenant(t);
     setName(t.name);
     setPropertyLabel(t.propertyLabel || "");
@@ -58,24 +62,24 @@ export default function EditTenantScreen() {
     setNotes(t.notes || "");
   }, [id, state.tenants]);
 
-  const toggleOffset = (value: number) => {
+  const toggleOffset = useCallback((value: number) => {
     setReminderOffsets((prev) =>
       prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]
     );
-  };
+  }, []);
 
   const validate = (): string | null => {
     if (!name.trim()) return "Tenant name is required";
     if (cycle === "custom") {
       const n = parseInt(customDays, 10);
-      if (!n || n < 1) return "Custom cycle must be a positive number";
+      if (!n || n < 1 || n > 365) return "Custom cycle must be between 1 and 365 days";
     }
     if (rentAmount) {
       const n = parseFloat(rentAmount);
       if (isNaN(n) || n < 0) return "Rent amount must be a non-negative number";
     }
     if (reminderOffsets.length === 0) return "At least one reminder offset is required";
-    if (hasEndDate && endDate <= startDate) return "End date must be after start date";
+    if (hasEndDate && endDate.getTime() <= startDate.getTime()) return "End date must be after start date";
     return null;
   };
 
@@ -113,6 +117,7 @@ export default function EditTenantScreen() {
     if (!tenant) return;
     try {
       const updated = await markTenantAsPaid(tenant);
+      setTenant(updated);
       Alert.alert("Marked as Paid", `Next due date: ${formatDate(parseDate(updated.nextDueDate))}`);
     } catch {
       Alert.alert("Error", "Failed to mark as paid");
@@ -134,24 +139,40 @@ export default function EditTenantScreen() {
     ]);
   };
 
-  if (!tenant) return null;
+  if (!state.loaded) {
+    return (
+      <View style={[formStyles.flex, { justifyContent: "center", alignItems: "center" }]}>
+        <ActivityIndicator size="large" color={COLORS.primary} />
+      </View>
+    );
+  }
+
+  if (!tenant) {
+    return (
+      <View style={[formStyles.flex, { justifyContent: "center", alignItems: "center", padding: 32 }]}>
+        <Ionicons name="home-outline" size={48} color={COLORS.textTertiary} />
+        <Text style={{ fontSize: 18, fontWeight: "700", color: COLORS.textSecondary, marginTop: 12 }}>
+          Tenant not found
+        </Text>
+      </View>
+    );
+  }
 
   const nextDate = parseDate(tenant.nextDueDate);
 
   return (
     <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      style={formStyles.flex}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
+        style={formStyles.container}
+        contentContainerStyle={formStyles.content}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.screenHead}>
-          <Text style={styles.screenTitle}>Edit Tenant</Text>
-          <Text style={styles.screenSub}>{tenant.name}</Text>
+        <View style={formStyles.screenHead}>
+          <Text style={formStyles.screenTitle}>Edit Tenant</Text>
+          <Text style={formStyles.screenSub}>{tenant.name}</Text>
         </View>
 
         <TouchableOpacity
@@ -171,13 +192,13 @@ export default function EditTenantScreen() {
           <Ionicons name="arrow-forward" size={20} color={COLORS.primary} />
         </TouchableOpacity>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Tenant Details</Text>
-          <View style={styles.card}>
-            <View style={styles.field}>
-              <Text style={styles.fieldLabel}>Full Name *</Text>
+        <View style={formStyles.section}>
+          <Text style={formStyles.sectionLabel}>Tenant Details</Text>
+          <View style={formStyles.card}>
+            <View style={formStyles.field}>
+              <Text style={formStyles.fieldLabel}>Full Name *</Text>
               <TextInput
-                style={[styles.input, focusedField === "name" && styles.inputActive]}
+                style={[formStyles.input, focusedField === "name" && formStyles.inputActive]}
                 value={name}
                 onChangeText={setName}
                 placeholder="e.g. Susan Okafor"
@@ -186,11 +207,11 @@ export default function EditTenantScreen() {
                 onBlur={() => setFocusedField(null)}
               />
             </View>
-            <View style={styles.divider} />
-            <View style={styles.field}>
-              <Text style={styles.fieldLabel}>Property / House</Text>
+            <View style={formStyles.divider} />
+            <View style={formStyles.field}>
+              <Text style={formStyles.fieldLabel}>Property / House</Text>
               <TextInput
-                style={[styles.input, focusedField === "property" && styles.inputActive]}
+                style={[formStyles.input, focusedField === "property" && formStyles.inputActive]}
                 value={propertyLabel}
                 onChangeText={setPropertyLabel}
                 placeholder="e.g. 12 Elm Street"
@@ -202,26 +223,26 @@ export default function EditTenantScreen() {
           </View>
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Rent Setup</Text>
-          <View style={styles.card}>
-            <View style={styles.field}>
+        <View style={formStyles.section}>
+          <Text style={formStyles.sectionLabel}>Rent Setup</Text>
+          <View style={formStyles.card}>
+            <View style={formStyles.field}>
               <DateField
                 value={startDate}
                 onChange={setStartDate}
                 label="Start Date *"
               />
             </View>
-            <View style={styles.divider} />
-            <View style={styles.field}>
-              <View style={styles.toggleRow}>
-                <Text style={styles.fieldLabel}>End Date</Text>
+            <View style={formStyles.divider} />
+            <View style={formStyles.field}>
+              <View style={formStyles.toggleRow}>
+                <Text style={formStyles.fieldLabel}>End Date</Text>
                 <TouchableOpacity
-                  style={[styles.toggle, hasEndDate && styles.toggleOn]}
+                  style={[formStyles.toggle, hasEndDate && formStyles.toggleOn]}
                   onPress={() => setHasEndDate(!hasEndDate)}
                   activeOpacity={0.7}
                 >
-                  <View style={[styles.toggleThumb, hasEndDate && styles.toggleThumbOn]} />
+                  <View style={[formStyles.toggleThumb, hasEndDate && formStyles.toggleThumbOn]} />
                 </TouchableOpacity>
               </View>
               {hasEndDate && (
@@ -233,18 +254,18 @@ export default function EditTenantScreen() {
                 </View>
               )}
             </View>
-            <View style={styles.divider} />
-            <View style={styles.field}>
-              <Text style={styles.fieldLabel}>Rent Cycle *</Text>
-              <View style={styles.chipRow}>
+            <View style={formStyles.divider} />
+            <View style={formStyles.field}>
+              <Text style={formStyles.fieldLabel}>Rent Cycle *</Text>
+              <View style={formStyles.chipRow}>
                 {CYCLE_OPTIONS.map((opt) => (
                   <TouchableOpacity
                     key={opt.value}
-                    style={[styles.chip, cycle === opt.value && styles.chipActive]}
+                    style={[formStyles.chip, cycle === opt.value && formStyles.chipActive]}
                     onPress={() => setCycle(opt.value)}
                     activeOpacity={0.7}
                   >
-                    <Text style={[styles.chipText, cycle === opt.value && styles.chipTextActive]}>
+                    <Text style={[formStyles.chipText, cycle === opt.value && formStyles.chipTextActive]}>
                       {opt.label}
                     </Text>
                   </TouchableOpacity>
@@ -253,11 +274,11 @@ export default function EditTenantScreen() {
             </View>
             {cycle === "custom" && (
               <>
-                <View style={styles.divider} />
-                <View style={styles.field}>
-                  <Text style={styles.fieldLabel}>Every N Days *</Text>
+                <View style={formStyles.divider} />
+                <View style={formStyles.field}>
+                  <Text style={formStyles.fieldLabel}>Every N Days *</Text>
                   <TextInput
-                    style={[styles.input, focusedField === "customDays" && styles.inputActive]}
+                    style={[formStyles.input, focusedField === "customDays" && formStyles.inputActive]}
                     value={customDays}
                     onChangeText={setCustomDays}
                     keyboardType="number-pad"
@@ -269,11 +290,11 @@ export default function EditTenantScreen() {
                 </View>
               </>
             )}
-            <View style={styles.divider} />
-            <View style={styles.field}>
-              <Text style={styles.fieldLabel}>Rent Amount (£)</Text>
+            <View style={formStyles.divider} />
+            <View style={formStyles.field}>
+              <Text style={formStyles.fieldLabel}>Rent Amount (£)</Text>
               <TextInput
-                style={[styles.input, focusedField === "amount" && styles.inputActive]}
+                style={[formStyles.input, focusedField === "amount" && formStyles.inputActive]}
                 value={rentAmount}
                 onChangeText={setRentAmount}
                 keyboardType="decimal-pad"
@@ -286,26 +307,26 @@ export default function EditTenantScreen() {
           </View>
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Reminders</Text>
-          <View style={styles.card}>
-            <View style={styles.field}>
-              <Text style={styles.fieldLabel}>Remind me *</Text>
-              <View style={styles.chipRow}>
+        <View style={formStyles.section}>
+          <Text style={formStyles.sectionLabel}>Reminders</Text>
+          <View style={formStyles.card}>
+            <View style={formStyles.field}>
+              <Text style={formStyles.fieldLabel}>Remind me *</Text>
+              <View style={formStyles.chipRow}>
                 {OFFSET_OPTIONS.map((opt) => (
                   <TouchableOpacity
                     key={opt.value}
                     style={[
-                      styles.reminderChip,
-                      reminderOffsets.includes(opt.value) && styles.reminderChipActive,
+                      formStyles.reminderChip,
+                      reminderOffsets.includes(opt.value) && formStyles.reminderChipActive,
                     ]}
                     onPress={() => toggleOffset(opt.value)}
                     activeOpacity={0.7}
                   >
                     <Text
                       style={[
-                        styles.reminderChipText,
-                        reminderOffsets.includes(opt.value) && styles.reminderChipTextActive,
+                        formStyles.reminderChipText,
+                        reminderOffsets.includes(opt.value) && formStyles.reminderChipTextActive,
                       ]}
                     >
                       {opt.label}
@@ -317,12 +338,12 @@ export default function EditTenantScreen() {
           </View>
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Notes</Text>
-          <View style={styles.card}>
-            <View style={styles.field}>
+        <View style={formStyles.section}>
+          <Text style={formStyles.sectionLabel}>Notes</Text>
+          <View style={formStyles.card}>
+            <View style={formStyles.field}>
               <TextInput
-                style={[styles.input, styles.textArea, focusedField === "notes" && styles.inputActive]}
+                style={[formStyles.input, formStyles.textArea, focusedField === "notes" && formStyles.inputActive]}
                 value={notes}
                 onChangeText={setNotes}
                 placeholder="Optional notes about this tenant..."
@@ -338,13 +359,13 @@ export default function EditTenantScreen() {
         </View>
 
         <TouchableOpacity
-          style={[styles.saveBtn, saving && styles.savingBtn]}
+          style={[formStyles.saveBtn, saving && formStyles.savingBtn]}
           onPress={handleSave}
           disabled={saving}
           activeOpacity={0.8}
         >
           <Ionicons name="checkmark-circle" size={20} color={COLORS.white} />
-          <Text style={styles.saveBtnText}>{saving ? "Saving..." : "Save Changes"}</Text>
+          <Text style={formStyles.saveBtnText}>{saving ? "Saving..." : "Save Changes"}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.deleteBtn} onPress={handleDelete} activeOpacity={0.7}>
@@ -352,45 +373,13 @@ export default function EditTenantScreen() {
           <Text style={styles.deleteBtnText}>Delete Tenant</Text>
         </TouchableOpacity>
 
-        <View style={styles.spacer} />
+        <View style={formStyles.spacer} />
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  content: {
-    paddingBottom: 40,
-  },
-  screenHead: {
-    paddingHorizontal: 20,
-    paddingTop: 24,
-    paddingBottom: 8,
-    backgroundColor: COLORS.surface,
-    borderBottomWidth: 2,
-    borderBottomColor: COLORS.borderLight,
-  },
-  screenTitle: {
-    fontSize: 28,
-    fontWeight: "800",
-    color: COLORS.text,
-    letterSpacing: -0.5,
-  },
-  screenSub: {
-    fontSize: 14,
-    fontWeight: "500",
-    color: COLORS.textSecondary,
-    marginTop: 2,
-    marginBottom: 4,
-  },
   markPaidBlock: {
     flexDirection: "row",
     alignItems: "center",
@@ -401,7 +390,7 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 14,
     borderWidth: 2,
-    borderColor: COLORS.primary + "40",
+    borderColor: COLORS.primaryFaded,
   },
   markPaidLeft: {
     flexDirection: "row",
@@ -428,152 +417,6 @@ const styles = StyleSheet.create({
     opacity: 0.7,
     marginTop: 1,
   },
-  section: {
-    marginTop: 24,
-    paddingHorizontal: 16,
-  },
-  sectionLabel: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: COLORS.textSecondary,
-    textTransform: "uppercase",
-    letterSpacing: 1,
-    marginBottom: 8,
-    marginLeft: 4,
-  },
-  card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 14,
-    overflow: "hidden",
-    borderWidth: 2,
-    borderColor: COLORS.borderLight,
-  },
-  field: {
-    padding: 16,
-    gap: 8,
-  },
-  fieldLabel: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.text,
-  },
-  input: {
-    backgroundColor: COLORS.background,
-    borderRadius: 10,
-    padding: 14,
-    fontSize: 16,
-    fontWeight: "500",
-    color: COLORS.text,
-    borderWidth: 2,
-    borderColor: COLORS.borderLight,
-  },
-  inputActive: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.white,
-  },
-  textArea: {
-    minHeight: 80,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: COLORS.borderLight,
-    marginHorizontal: 16,
-  },
-  toggleRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  toggle: {
-    width: 50,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: COLORS.border,
-    justifyContent: "center",
-    paddingHorizontal: 3,
-    borderWidth: 2,
-    borderColor: COLORS.borderLight,
-  },
-  toggleOn: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  toggleThumb: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: COLORS.white,
-  },
-  toggleThumbOn: {
-    alignSelf: "flex-end",
-  },
-  chipRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  chip: {
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.background,
-  },
-  chipActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  chipText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.textSecondary,
-  },
-  chipTextActive: {
-    color: COLORS.white,
-  },
-  reminderChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 2,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.background,
-  },
-  reminderChipActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  reminderChipText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: COLORS.textSecondary,
-  },
-  reminderChipTextActive: {
-    color: COLORS.white,
-    fontWeight: "700",
-  },
-  saveBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    backgroundColor: COLORS.primary,
-    borderRadius: 12,
-    padding: 16,
-    marginHorizontal: 20,
-    marginTop: 32,
-    borderWidth: 2,
-    borderColor: COLORS.primaryDark,
-  },
-  savingBtn: {
-    opacity: 0.6,
-  },
-  saveBtnText: {
-    color: COLORS.white,
-    fontSize: 17,
-    fontWeight: "800",
-  },
   deleteBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -591,8 +434,5 @@ const styles = StyleSheet.create({
     color: COLORS.danger,
     fontSize: 15,
     fontWeight: "700",
-  },
-  spacer: {
-    height: 60,
   },
 });

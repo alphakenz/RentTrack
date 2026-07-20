@@ -9,7 +9,8 @@ export const StorageService = {
     try {
       const raw = await AsyncStorage.getItem(TENANTS_KEY);
       return raw ? JSON.parse(raw) : [];
-    } catch {
+    } catch (e) {
+      console.error("StorageService.getTenants: failed to read data, may be corrupt", e);
       return [];
     }
   },
@@ -19,6 +20,7 @@ export const StorageService = {
       await AsyncStorage.setItem(TENANTS_KEY, JSON.stringify(tenants));
     } catch (e) {
       console.error("saveTenants failed:", e);
+      throw e;
     }
   },
 
@@ -26,7 +28,8 @@ export const StorageService = {
     try {
       const raw = await AsyncStorage.getItem(TODOS_KEY);
       return raw ? JSON.parse(raw) : [];
-    } catch {
+    } catch (e) {
+      console.error("StorageService.getTodos: failed to read data, may be corrupt", e);
       return [];
     }
   },
@@ -36,6 +39,7 @@ export const StorageService = {
       await AsyncStorage.setItem(TODOS_KEY, JSON.stringify(todos));
     } catch (e) {
       console.error("saveTodos failed:", e);
+      throw e;
     }
   },
 };

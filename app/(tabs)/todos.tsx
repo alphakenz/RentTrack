@@ -1,31 +1,37 @@
 import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator } from "react-native";
 import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useApp } from "../../src/context";
 import { Todo } from "../../src/types";
 import { parseDate, formatDate } from "../../src/dateUtils";
-import { COLORS, CATEGORY_COLORS } from "../../src/constants";
+import { COLORS, CATEGORY_COLORS, CATEGORY_BG_COLORS } from "../../src/constants";
 import { useMemo, useState } from "react";
 import ConfirmDialog from "../../src/components/ConfirmDialog";
 
 export default function TodoListScreen() {
   const { state, toggleTodoDone, deleteTodo } = useApp();
   const [deleteTarget, setDeleteTarget] = useState<Todo | null>(null);
+  const insets = useSafeAreaInsets();
 
   const sortedTodos = useMemo(() => {
-    const withDates = state.todos.filter((t) => !t.done && t.dueDate);
+    const withDates = state.todos.filter((t): t is Todo & { dueDate: string } => !t.done && !!t.dueDate);
     const withoutDates = state.todos.filter((t) => !t.done && !t.dueDate);
     const completed = state.todos.filter((t) => t.done);
 
-    withDates.sort((a, b) => parseDate(a.dueDate!).getTime() - parseDate(b.dueDate!).getTime());
+    withDates.sort((a, b) => parseDate(a.dueDate).getTime() - parseDate(b.dueDate).getTime());
     withoutDates.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-    completed.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+    completed.sort((a, b) => new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime());
 
     return [...withDates, ...withoutDates, ...completed];
   }, [state.todos]);
 
   const handleDelete = (todo: Todo) => {
     setDeleteTarget(todo);
+  };
+
+  const handleOpen = (todo: Todo) => {
+    router.push(`/todo/${todo.id}`);
   };
 
   const activeCount = state.todos.filter((t) => !t.done).length;
@@ -41,7 +47,7 @@ export default function TodoListScreen() {
   return (
     <>
       <View style={styles.container}>
-        <View style={styles.headerBlock}>
+        <View style={[styles.headerBlock, { paddingTop: insets.top + 16 }]}>
           <View style={styles.headerRow}>
             <View>
               <Text style={styles.title}>To-Do</Text>
@@ -84,9 +90,8 @@ export default function TodoListScreen() {
             data={sortedTodos}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.list}
-            showsVerticalScrollIndicator={false}
             renderItem={({ item }) => (
-              <TodoRow todo={item} onToggle={toggleTodoDone} onDelete={handleDelete} />
+              <TodoRow todo={item} onToggle={toggleTodoDone} onDelete={handleDelete} onOpen={handleOpen} />
             )}
           />
         )}
@@ -110,16 +115,20 @@ function TodoRow({
   todo,
   onToggle,
   onDelete,
+  onOpen,
 }: {
   todo: Todo;
   onToggle: (t: Todo) => void;
   onDelete: (t: Todo) => void;
+  onOpen: (t: Todo) => void;
 }) {
   const categoryColor = (todo.category && CATEGORY_COLORS[todo.category]) || COLORS.textTertiary;
+  const categoryBg = (todo.category && CATEGORY_BG_COLORS[todo.category]) || COLORS.surfaceAlt;
 
   return (
     <TouchableOpacity
       style={[styles.row, todo.done && styles.rowDone]}
+      onPress={() => onOpen(todo)}
       onLongPress={() => onDelete(todo)}
       activeOpacity={0.7}
     >
@@ -139,7 +148,7 @@ function TodoRow({
         </Text>
         <View style={styles.rowMeta}>
           {todo.category && (
-            <View style={[styles.catTag, { backgroundColor: categoryColor + "1A" }]}>
+            <View style={[styles.catTag, { backgroundColor: categoryBg }]}>
               <View style={[styles.catDot, { backgroundColor: categoryColor }]} />
               <Text style={[styles.catText, { color: categoryColor }]}>{todo.category}</Text>
             </View>
@@ -179,7 +188,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderBottomWidth: 2,
     borderBottomColor: COLORS.borderLight,
-    paddingTop: 60,
     paddingBottom: 16,
     paddingHorizontal: 20,
   },
